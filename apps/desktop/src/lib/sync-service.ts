@@ -2073,6 +2073,11 @@ export class SyncService {
                                 username: webdavConfig.username,
                                 password: webdavConfig.password || '',
                                 fetcher,
+                                onResponse: async (text) => {
+                                    try {
+                                        await tauriInvoke('save_webdav_response', { content: text });
+                                    } catch {}
+                                },
                             }),
                             WEBDAV_READ_RETRY_OPTIONS,
                         );

@@ -15,6 +15,7 @@ export interface WebDavOptions {
     timeoutMs?: number;
     fetcher?: typeof fetch;
     onProgress?: (loaded: number, total: number) => void;
+    onResponse?: (text: string) => void | Promise<void>;
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -106,7 +107,11 @@ export async function webdavGetJson<T>(
     const normalizedBody = text.startsWith(UTF8_BOM) ? text.slice(1).trim() : text.trim();
     if (!normalizedBody) return null;
     try {
-        return JSON.parse(normalizedBody) as T;
+        const json = JSON.parse(normalizedBody) as T;
+        if (options.onResponse) {
+            await options.onResponse(normalizedBody);
+        }
+        return json;
     } catch (error) {
         throw new Error(`WebDAV GET failed: invalid JSON (${(error as Error).message})`);
     }

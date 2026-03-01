@@ -1057,6 +1057,26 @@ fn clear_log_file(app: tauri::AppHandle) -> Result<String, String> {
     Ok(log_path.to_string_lossy().to_string())
 }
 
+#[tauri::command]
+fn save_webdav_response(app: tauri::AppHandle, content: String) -> Result<String, String> {
+    let log_dir = get_data_dir(&app).join("logs");
+    if let Err(err) = std::fs::create_dir_all(&log_dir) {
+        return Err(err.to_string());
+    }
+
+    let base_name = "webdav-response.json";
+    let mut file_path = log_dir.join(base_name);
+    let mut counter = 1;
+
+    while file_path.exists() {
+        file_path = log_dir.join(format!("webdav-response_{}.json", counter));
+        counter += 1;
+    }
+
+    std::fs::write(&file_path, content).map_err(|e| e.to_string())?;
+    Ok(file_path.to_string_lossy().to_string())
+}
+
 fn get_config_dir(app: &tauri::AppHandle) -> PathBuf {
     app.path()
         .resolve(APP_NAME, BaseDirectory::Config)
@@ -3248,6 +3268,20 @@ fn webdav_get_json(app: tauri::AppHandle) -> Result<Value, String> {
         .text()
         .map_err(|e| format!("Invalid WebDAV response: error reading response body: {e}"))?;
     let normalized_body = body.trim_start_matches('\u{feff}').trim();
+    
+    if !normalized_body.is_empty() {
+        let log_dir = get_data_dir(&app).join("logs");
+        let _ = std::fs::create_dir_all(&log_dir);
+        let base_name = "webdav-response.json";
+        let mut file_path = log_dir.join(base_name);
+        let mut counter = 1;
+        while file_path.exists() {
+            file_path = log_dir.join(format!("webdav-response_{}.json", counter));
+            counter += 1;
+        }
+        let _ = std::fs::write(&file_path, normalized_body);
+    }
+    
     if normalized_body.is_empty() {
         return Ok(Value::Null);
     }
@@ -3965,6 +3999,7 @@ pub fn run() {
             log_ai_debug,
             append_log_line,
             clear_log_file,
+            save_webdav_response,
             consume_quick_add_pending,
             set_global_quick_add_shortcut,
             is_windows_store_install,
